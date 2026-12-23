@@ -1,0 +1,3 @@
+relationship e29c6393-d059-4fac-9a11-6bc015f50ea5
+	fromColumn: Orders.'Order Date'
+	toColumn: DateTable.Date

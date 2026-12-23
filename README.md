@@ -70,6 +70,17 @@ salesdashboard/
 
 To analyze another CSV or Excel file, place your `.csv`, `.xlsx`, or `.xls` file inside the `data/` folder (replacing the current file) and restart or refresh the app. The dashboard will automatically detect the columns, clean the data, and hide optional metrics like **Profit** or **Profit Margin** if those columns aren't present.
 
+## Power BI Project Version (`powerbi/`)
+
+Prefer **Microsoft Power BI Desktop**? A schema-validated Power BI Project is included in `powerbi/`:
+
+- `powerbi/SalesPerformanceDashboard.pbip` — Open directly in free **Power BI Desktop** (Windows).
+- `powerbi/data/sales_cleaned.csv` — Cleaned dataset (`10,192` rows, deduplicated, ISO dates, helper columns).
+- `powerbi/theme/BluePurpleDashboardTheme.json` — Custom light blue/purple report theme (validated against Microsoft's Report Theme Schema `2.149`).
+- `powerbi/SalesPerformanceDashboard.SemanticModel/` — Pre-built TMDL semantic model (`Orders`, `DateTable`, active date relationship, and `_Measures` with 15 KPI & dynamic insight DAX measures).
+- `powerbi/DAX_Measures.dax` — Standalone DAX reference file.
+- `powerbi/POWER_BI_GUIDE.md` — Step-by-step instructions to open, refresh, and lay out all visuals.
+
 ## Verification
 
 Run the automated test suite anytime with:

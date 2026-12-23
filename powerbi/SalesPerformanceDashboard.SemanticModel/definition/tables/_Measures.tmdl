@@ -1,0 +1,108 @@
+table _Measures
+	lineageTag: dad7bcd5-3545-4f6a-8968-99c529c71259
+
+	measure 'Total Sales' = SUM(Orders[Sales])
+		formatString: "\$#,0;(\$#,0);\$0"
+		displayFolder: KPIs
+		lineageTag: 7b281d7f-8bb3-4dde-8993-c76da92c5ea9
+
+	measure 'Total Profit' = SUM(Orders[Profit])
+		formatString: "\$#,0;(\$#,0);\$0"
+		displayFolder: KPIs
+		lineageTag: 3bffc7d4-7333-44e4-ae4d-099de530d7a4
+
+	measure 'Total Orders' = DISTINCTCOUNT(Orders[Order ID])
+		formatString: "#,0"
+		displayFolder: KPIs
+		lineageTag: a3c954f1-e5bd-46b2-aa49-10f974a45efd
+
+	measure 'Total Quantity Sold' = SUM(Orders[Quantity])
+		formatString: "#,0"
+		displayFolder: KPIs
+		lineageTag: f528d8be-f67b-428a-81a6-aba05f06ce3a
+
+	measure 'Average Order Value' = DIVIDE([Total Sales], [Total Orders], 0)
+		formatString: "\$#,0.00;(\$#,0.00);\$0.00"
+		displayFolder: KPIs
+		lineageTag: 2efbe110-6916-44b5-944d-5d49e7e14706
+
+	measure 'Profit Margin %' = DIVIDE([Total Profit], [Total Sales], 0)
+		formatString: "0.00%"
+		displayFolder: KPIs
+		lineageTag: 9dc3ff79-454c-4913-afef-abcadc3a0d3d
+
+	measure 'Average Discount %' = AVERAGE(Orders[Discount])
+		formatString: "0.0%"
+		displayFolder: KPIs
+		lineageTag: 3174ba60-7699-4dd4-bd92-c5e4c2610f63
+
+	measure 'Sales PY' = CALCULATE([Total Sales], SAMEPERIODLASTYEAR(DateTable[Date]))
+		formatString: "\$#,0;(\$#,0);\$0"
+		displayFolder: Time Intelligence
+		lineageTag: cd140291-a7fe-410a-9be5-c285787c3174
+
+	measure 'Sales YoY Growth %' =
+			VAR PrevSales = [Sales PY]
+			RETURN
+			    IF(NOT ISBLANK(PrevSales) && PrevSales <> 0, DIVIDE([Total Sales] - PrevSales, PrevSales))
+		formatString: "+0.0%;-0.0%;0.0%"
+		displayFolder: Time Intelligence
+		lineageTag: c23fe5b6-ccdd-43c0-b450-0e78bf23672d
+
+	measure 'Highest-Selling Category' =
+			VAR TopCat = TOPN(1, VALUES(Orders[Category]), [Total Sales], DESC)
+			RETURN CONCATENATEX(TopCat, Orders[Category], ", ")
+		displayFolder: Business Insights
+		lineageTag: c00bf4ad-b856-4cf0-ab7d-c274cc0b4d81
+
+	measure 'Lowest-Performing Category' =
+			VAR LowCat = TOPN(1, VALUES(Orders[Category]), [Total Sales], ASC)
+			RETURN CONCATENATEX(LowCat, Orders[Category], ", ")
+		displayFolder: Business Insights
+		lineageTag: c4a5ac90-5d3f-4e70-a577-ce694be484ab
+
+	measure 'Best-Performing Region' =
+			VAR TopReg = TOPN(1, VALUES(Orders[Region]), [Total Sales], DESC)
+			RETURN CONCATENATEX(TopReg, Orders[Region], ", ")
+		displayFolder: Business Insights
+		lineageTag: 80defd2a-03c0-4e34-b945-114d8432342f
+
+	measure 'Top-Selling Product' =
+			VAR TopProd = TOPN(1, VALUES(Orders[Product Name]), [Total Sales], DESC)
+			RETURN CONCATENATEX(TopProd, Orders[Product Name], ", ")
+		displayFolder: Business Insights
+		lineageTag: f17faa6d-9902-4528-b42c-ce3bf89c7c4f
+
+	measure 'Highest Sales Month' =
+			VAR TopMonth = TOPN(1, VALUES(DateTable[Year-Month]), [Total Sales], DESC)
+			RETURN CONCATENATEX(TopMonth, DateTable[Year-Month], ", ")
+		displayFolder: Business Insights
+		lineageTag: 35739354-1bf8-4c6c-8711-d5a5f7f70deb
+
+	measure 'Executive Insights Summary' =
+			VAR TopCat = [Highest-Selling Category]
+			VAR LowCat = [Lowest-Performing Category]
+			VAR TopReg = [Best-Performing Region]
+			VAR TopProd = [Top-Selling Product]
+			VAR PeakMonth = [Highest Sales Month]
+			VAR YoY = [Sales YoY Growth %]
+			VAR YoYText = IF(ISBLANK(YoY), "N/A (select 2+ years)", FORMAT(YoY, "+0.0%;-0.0%;0.0%"))
+			RETURN
+			    "Highest Category: " & TopCat &
+			    " | Lowest Category: " & LowCat &
+			    " | Best Region: " & TopReg &
+			    " | Top Product: " & TopProd &
+			    " | Peak Month: " & PeakMonth &
+			    " | YoY Growth: " & YoYText
+		displayFolder: Business Insights
+		lineageTag: 8783f4b9-4601-4ba5-976f-9894166f7713
+
+	column Value
+		isHidden
+		summarizeBy: none
+		sourceColumn: [Value]
+		lineageTag: 2f363398-3a6f-483b-8df4-40c88c622de4
+
+	partition _Measures = calculated
+		mode: import
+		source = ROW("Value", 1)

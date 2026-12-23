@@ -1,0 +1,64 @@
+table DateTable
+	lineageTag: d960d31f-c631-4c23-b3a5-83a014bc7460
+	dataCategory: Time
+
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: Short Date
+		lineageTag: e48765b5-05bd-4999-a0eb-1a31afeb9834
+		summarizeBy: none
+		sourceColumn: [Date]
+
+	column Year
+		dataType: int64
+		formatString: 0
+		lineageTag: 50d563d5-e7be-4d47-898f-da99485043a2
+		summarizeBy: none
+		sourceColumn: [Year]
+
+	column 'Month Number'
+		dataType: int64
+		formatString: 0
+		lineageTag: ab794f58-8b2b-420e-929e-2fd973ef8eff
+		summarizeBy: none
+		sourceColumn: [Month Number]
+
+	column Month
+		dataType: string
+		lineageTag: 8a1557df-aa6f-4ca1-b2f3-82c3a618492b
+		summarizeBy: none
+		sortByColumn: 'Month Number'
+		sourceColumn: [Month]
+
+	column 'Month Short'
+		dataType: string
+		lineageTag: 678bd954-702a-4666-a1a3-ccd6ef2a3d9a
+		summarizeBy: none
+		sortByColumn: 'Month Number'
+		sourceColumn: [Month Short]
+
+	column Quarter
+		dataType: string
+		lineageTag: f4baee18-e295-4e95-bbf9-8552c0841eb9
+		summarizeBy: none
+		sourceColumn: [Quarter]
+
+	column 'Year-Month'
+		dataType: string
+		lineageTag: 23da1c9a-b32d-4759-b78d-7cb4c1114b76
+		summarizeBy: none
+		sourceColumn: [Year-Month]
+
+	partition DateTable = calculated
+		mode: import
+		source =
+			ADDCOLUMNS(
+			    CALENDAR(MIN(Orders[Order Date]), MAX(Orders[Order Date])),
+			    "Year", YEAR([Date]),
+			    "Month Number", MONTH([Date]),
+			    "Month", FORMAT([Date], "MMMM"),
+			    "Month Short", FORMAT([Date], "MMM"),
+			    "Quarter", "Q" & FORMAT([Date], "Q"),
+			    "Year-Month", FORMAT([Date], "YYYY-MM")
+			)

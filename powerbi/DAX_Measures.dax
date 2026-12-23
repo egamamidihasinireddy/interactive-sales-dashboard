@@ -1,0 +1,79 @@
+// ============================================================================
+// Interactive Sales Performance Dashboard — DAX Measures Reference
+// Note: These measures are already built into:
+//   SalesPerformanceDashboard.SemanticModel/definition/tables/_Measures.tmdl
+// ============================================================================
+
+// --- Core KPIs ---
+
+Total Sales =
+SUM(Orders[Sales])
+
+Total Profit =
+SUM(Orders[Profit])
+
+Total Orders =
+DISTINCTCOUNT(Orders[Order ID])
+
+Total Quantity Sold =
+SUM(Orders[Quantity])
+
+Average Order Value =
+DIVIDE([Total Sales], [Total Orders], 0)
+
+Profit Margin % =
+DIVIDE([Total Profit], [Total Sales], 0)
+
+Average Discount % =
+AVERAGE(Orders[Discount])
+
+// --- Time Intelligence ---
+
+Sales PY =
+CALCULATE([Total Sales], SAMEPERIODLASTYEAR(DateTable[Date]))
+
+Sales YoY Growth % =
+VAR PrevSales = [Sales PY]
+RETURN
+    IF(
+        NOT ISBLANK(PrevSales) && PrevSales <> 0,
+        DIVIDE([Total Sales] - PrevSales, PrevSales)
+    )
+
+// --- Dynamic Key Business Insights ---
+
+Highest-Selling Category =
+VAR TopCat = TOPN(1, VALUES(Orders[Category]), [Total Sales], DESC)
+RETURN CONCATENATEX(TopCat, Orders[Category], ", ")
+
+Lowest-Performing Category =
+VAR LowCat = TOPN(1, VALUES(Orders[Category]), [Total Sales], ASC)
+RETURN CONCATENATEX(LowCat, Orders[Category], ", ")
+
+Best-Performing Region =
+VAR TopReg = TOPN(1, VALUES(Orders[Region]), [Total Sales], DESC)
+RETURN CONCATENATEX(TopReg, Orders[Region], ", ")
+
+Top-Selling Product =
+VAR TopProd = TOPN(1, VALUES(Orders[Product Name]), [Total Sales], DESC)
+RETURN CONCATENATEX(TopProd, Orders[Product Name], ", ")
+
+Highest Sales Month =
+VAR TopMonth = TOPN(1, VALUES(DateTable[Year-Month]), [Total Sales], DESC)
+RETURN CONCATENATEX(TopMonth, DateTable[Year-Month], ", ")
+
+Executive Insights Summary =
+VAR TopCat = [Highest-Selling Category]
+VAR LowCat = [Lowest-Performing Category]
+VAR TopReg = [Best-Performing Region]
+VAR TopProd = [Top-Selling Product]
+VAR PeakMonth = [Highest Sales Month]
+VAR YoY = [Sales YoY Growth %]
+VAR YoYText = IF(ISBLANK(YoY), "N/A (select 2+ years)", FORMAT(YoY, "+0.0%;-0.0%;0.0%"))
+RETURN
+    "Highest Category: " & TopCat &
+    " | Lowest Category: " & LowCat &
+    " | Best Region: " & TopReg &
+    " | Top Product: " & TopProd &
+    " | Peak Month: " & PeakMonth &
+    " | YoY Growth: " & YoYText

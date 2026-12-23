@@ -1,0 +1,2 @@
+expression DataFilePath = "c:\Users\Rishika05\Desktop\salesdashboard\powerbi\data\sales_cleaned.csv" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 150084f2-2ace-4f22-a140-1b5b02cfb93a
