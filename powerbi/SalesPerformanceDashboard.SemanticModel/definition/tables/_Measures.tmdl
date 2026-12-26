@@ -2,42 +2,42 @@ table _Measures
 	lineageTag: dad7bcd5-3545-4f6a-8968-99c529c71259
 
 	measure 'Total Sales' = SUM(Orders[Sales])
-		formatString: "\$#,0;(\$#,0);\$0"
+		formatString: \$#,0;(\$#,0);\$0
 		displayFolder: KPIs
 		lineageTag: 7b281d7f-8bb3-4dde-8993-c76da92c5ea9
 
 	measure 'Total Profit' = SUM(Orders[Profit])
-		formatString: "\$#,0;(\$#,0);\$0"
+		formatString: \$#,0;(\$#,0);\$0
 		displayFolder: KPIs
 		lineageTag: 3bffc7d4-7333-44e4-ae4d-099de530d7a4
 
 	measure 'Total Orders' = DISTINCTCOUNT(Orders[Order ID])
-		formatString: "#,0"
+		formatString: #,0
 		displayFolder: KPIs
 		lineageTag: a3c954f1-e5bd-46b2-aa49-10f974a45efd
 
 	measure 'Total Quantity Sold' = SUM(Orders[Quantity])
-		formatString: "#,0"
+		formatString: #,0
 		displayFolder: KPIs
 		lineageTag: f528d8be-f67b-428a-81a6-aba05f06ce3a
 
 	measure 'Average Order Value' = DIVIDE([Total Sales], [Total Orders], 0)
-		formatString: "\$#,0.00;(\$#,0.00);\$0.00"
+		formatString: \$#,0.00;(\$#,0.00);\$0.00
 		displayFolder: KPIs
 		lineageTag: 2efbe110-6916-44b5-944d-5d49e7e14706
 
 	measure 'Profit Margin %' = DIVIDE([Total Profit], [Total Sales], 0)
-		formatString: "0.00%"
+		formatString: 0.00%
 		displayFolder: KPIs
 		lineageTag: 9dc3ff79-454c-4913-afef-abcadc3a0d3d
 
 	measure 'Average Discount %' = AVERAGE(Orders[Discount])
-		formatString: "0.0%"
+		formatString: 0.0%
 		displayFolder: KPIs
 		lineageTag: 3174ba60-7699-4dd4-bd92-c5e4c2610f63
 
 	measure 'Sales PY' = CALCULATE([Total Sales], SAMEPERIODLASTYEAR(DateTable[Date]))
-		formatString: "\$#,0;(\$#,0);\$0"
+		formatString: \$#,0;(\$#,0);\$0
 		displayFolder: Time Intelligence
 		lineageTag: cd140291-a7fe-410a-9be5-c285787c3174
 
@@ -45,7 +45,7 @@ table _Measures
 			VAR PrevSales = [Sales PY]
 			RETURN
 			    IF(NOT ISBLANK(PrevSales) && PrevSales <> 0, DIVIDE([Total Sales] - PrevSales, PrevSales))
-		formatString: "+0.0%;-0.0%;0.0%"
+		formatString: +0.0%;-0.0%;0.0%
 		displayFolder: Time Intelligence
 		lineageTag: c23fe5b6-ccdd-43c0-b450-0e78bf23672d
 
