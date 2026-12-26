@@ -98,6 +98,7 @@ table _Measures
 		lineageTag: 8783f4b9-4601-4ba5-976f-9894166f7713
 
 	column Value
+		dataType: int64
 		isHidden
 		summarizeBy: none
 		sourceColumn: [Value]

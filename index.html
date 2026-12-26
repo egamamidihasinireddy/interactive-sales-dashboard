@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interactive Sales Performance Dashboard</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #F4F6FB;
+      --card: #FFFFFF;
+      --border: #E2E8F0;
+      --navy: #0F172A;
+      --slate: #475569;
+      --muted: #64748B;
+      --blue: #2563EB;
+      --indigo: #4F46E5;
+      --purple: #7C3AED;
+      --violet: #A78BFA;
+      --sky: #38BDF8;
+      --green: #059669;
+      --red: #DC2626;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--navy);
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 18px 20px 44px;
+    }
+
+    /* Header Banner */
+    .hero {
+      background: linear-gradient(120deg, #1E3A8A 0%, #4F46E5 55%, #7C3AED 100%);
+      color: #FFFFFF;
+      border-radius: 18px;
+      padding: 22px 26px;
+      box-shadow: 0 8px 24px rgba(79, 70, 229, 0.18);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .hero h1 {
+      margin: 0;
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 4px 0 0;
+      font-size: 0.9rem;
+      color: rgba(255, 255, 255, 0.88);
+    }
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .upload-label {
+      background: rgba(255, 255, 255, 0.95);
+      color: var(--indigo);
+      border-radius: 10px;
+      padding: 7px 13px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .upload-label:hover { background: #FFFFFF; transform: translateY(-1px); }
+    .upload-label input { display: none; }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+
+    /* Filter Bar */
+    .filters {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+      gap: 12px;
+      align-items: end;
+      margin-bottom: 12px;
+    }
+    .filter-group label {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .filter-group select {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      color: var(--navy);
+      font-size: 0.86rem;
+      font-family: inherit;
+      outline: none;
+      cursor: pointer;
+    }
+    .filter-group select:focus {
+      border-color: var(--indigo);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+    }
+
+    .btn {
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      color: var(--navy);
+      border-radius: 10px;
+      padding: 9px 15px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { background: #F1F5F9; border-color: #94A3B8; }
+    .btn-primary {
+      background: linear-gradient(90deg, var(--blue), var(--purple));
+      color: #FFFFFF;
+      border: none;
+    }
+    .btn-primary:hover { opacity: 0.94; background: linear-gradient(90deg, var(--blue), var(--purple)); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Active Filter Pills */
+    .pill-bar {
+      display: none;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .pill-bar.visible { display: flex; }
+    .pill {
+      background: #EEF2FF;
+      color: #3730A3;
+      border: 1px solid #C7D2FE;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-weight: 600;
+    }
+
+    /* Notice / Fallback Loader */
+    .status-banner {
+      display: none;
+      background: #EEF2FF;
+      border: 1px solid #C7D2FE;
+      color: #312E81;
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 14px;
+      text-align: center;
+    }
+    .status-banner.visible { display: block; }
+    .status-banner.error {
+      background: #FEF2F2;
+      border-color: #FECACA;
+      color: #991B1B;
+    }
+
+    /* KPI Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--blue), var(--purple));
+    }
+    .kpi-card.purple::before { background: linear-gradient(90deg, var(--purple), var(--violet)); }
+    .kpi-card.indigo::before { background: linear-gradient(90deg, var(--indigo), var(--blue)); }
+    .kpi-card.negative::before { background: linear-gradient(90deg, var(--red), #F87171); }
+    .kpi-label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .kpi-value {
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: var(--navy);
+      line-height: 1.2;
+      margin-bottom: 3px;
+    }
+    .kpi-value.negative { color: var(--red); }
+    .kpi-sub { font-size: 0.76rem; color: var(--muted); }
+
+    /* Chart Rows */
+    .chart-row {
+      display: grid;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .row-2 { grid-template-columns: 1.45fr 1fr; }
+    .row-3 { grid-template-columns: 1.3fr 1fr; }
+    .row-4 { grid-template-columns: 1.15fr 1fr; }
+    .chart-card { padding: 10px 12px 6px; }
+    .chart-slot { width: 100%; height: 350px; }
+    .chart-slot.tall { height: 390px; }
+
+    /* Section Heading */
+    .section-title {
+      font-size: 1.12rem;
+      font-weight: 700;
+      margin: 18px 0 10px;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Insights */
+    .insight-summary {
+      font-size: 0.94rem;
+      color: var(--slate);
+      margin: 0 0 14px;
+    }
+    .insight-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+    }
+    .insight-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--blue);
+      border-radius: 13px;
+      padding: 13px 15px;
+    }
+    .insight-card.purple { border-left-color: var(--purple); }
+    .insight-card.slate { border-left-color: var(--muted); }
+    .insight-card.positive { border-left-color: var(--green); }
+    .insight-card.negative { border-left-color: var(--red); }
+    .insight-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .insight-value {
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 3px;
+    }
+    .insight-detail { font-size: 0.8rem; color: var(--slate); }
+
+    .rec-box {
+      margin-top: 14px;
+      background: linear-gradient(135deg, #EEF2FF 0%, #F5F3FF 100%);
+      border: 1px solid #C7D2FE;
+      border-radius: 13px;
+      padding: 14px 18px;
+    }
+    .rec-box h3 {
+      margin: 0 0 8px;
+      font-size: 0.92rem;
+      color: #3730A3;
+    }
+    .rec-box ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.88rem;
+      color: #1E293B;
+    }
+    .rec-box li { margin-bottom: 4px; }
+
+    /* Table Controls */
+    .table-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .search-input {
+      flex: 1 1 280px;
+      max-width: 460px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid #CBD5E1;
+      font-size: 0.88rem;
+      outline: none;
+    }
+    .search-input:focus {
+      border-color: var(--indigo);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+    }
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 8px 14px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      color: var(--indigo);
+      border-bottom-color: var(--indigo);
+    }
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 410px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    thead th {
+      position: sticky;
+      top: 0;
+      background: #F8FAFC;
+      color: var(--navy);
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+    }
+    thead th:hover { background: #EEF2FF; }
+    thead th .sort-arrow { color: var(--indigo); margin-left: 4px; font-size: 0.72rem; }
+    tbody td {
+      padding: 8px 12px;
+      border-bottom: 1px solid #F1F5F9;
+      color: #334155;
+      white-space: nowrap;
+    }
+    tbody td.wrap { white-space: normal; min-width: 220px; max-width: 340px; }
+    tbody tr:hover td { background: #F8FAFF; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .neg-text { color: var(--red); font-weight: 600; }
+    .pos-text { color: var(--green); font-weight: 600; }
+    .row-meta { font-size: 0.8rem; color: var(--muted); }
+    .table-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    @media (max-width: 1080px) {
+      .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .row-2, .row-3, .row-4 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .filters { grid-template-columns: 1fr 1fr; }
+      .hero h1 { font-size: 1.25rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="hero">
+      <div>
+        <h1>📊 Interactive Sales Performance Dashboard</h1>
+        <p>Live web dashboard with dynamic filters, click-to-filter charts, automated insights, and CSV export</p>
+      </div>
+      <div class="hero-actions">
+        <span class="badge" id="datasetBadge">Loading dataset…</span>
+        <label class="upload-label" title="Load your own CSV file">
+          Upload CSV
+          <input type="file" id="csvFileInput" accept=".csv" />
+        </label>
+      </div>
+    </header>
+
+    <!-- Status / Local File Picker Fallback -->
+    <div class="status-banner" id="statusBanner"></div>
+
+    <!-- Filters -->
+    <section class="card filters" aria-label="Dashboard Filters">
+      <div class="filter-group">
+        <label for="fYear">Year</label>
+        <select id="fYear"><option value="">All Years</option></select>
+      </div>
+      <div class="filter-group">
+        <label for="fMonth">Month</label>
+        <select id="fMonth"><option value="">All Months</option></select>
+      </div>
+      <div class="filter-group">
+        <label for="fRegion">Region</label>
+        <select id="fRegion"><option value="">All Regions</option></select>
+      </div>
+      <div class="filter-group">
+        <label for="fCategory">Product Category</label>
+        <select id="fCategory"><option value="">All Categories</option></select>
+      </div>
+      <div class="filter-group">
+        <label for="fSubcategory">Subcategory</label>
+        <select id="fSubcategory"><option value="">All Subcategories</option></select>
+      </div>
+      <button class="btn" id="resetBtn" type="button">↺ Reset Filters</button>
+    </section>
+
+    <!-- Active Click-to-Filter Pills -->
+    <div class="pill-bar" id="pillBar"></div>
+
+    <!-- Row 1: KPI Cards -->
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <!-- Row 2: Sales Trend & Sales by Category -->
+    <section class="chart-row row-2">
+      <div class="card chart-card"><div id="chartTrend" class="chart-slot"></div></div>
+      <div class="card chart-card"><div id="chartCategory" class="chart-slot"></div></div>
+    </section>
+
+    <!-- Row 3: Regional Sales & Category Contribution -->
+    <section class="chart-row row-3">
+      <div class="card chart-card"><div id="chartRegion" class="chart-slot"></div></div>
+      <div class="card chart-card"><div id="chartDonut" class="chart-slot"></div></div>
+    </section>
+
+    <!-- Row 4: Top 10 Products & Monthly Performance -->
+    <section class="chart-row row-4">
+      <div class="card chart-card"><div id="chartTopProducts" class="chart-slot tall"></div></div>
+      <div class="card chart-card"><div id="chartMonthly" class="chart-slot tall"></div></div>
+    </section>
+
+    <!-- Row 5: Category-wise Regional Sales (Stacked Bar) -->
+    <section class="chart-row">
+      <div class="card chart-card"><div id="chartStacked" class="chart-slot"></div></div>
+    </section>
+
+    <!-- Key Business Insights -->
+    <h2 class="section-title">💡 Key Business Insights</h2>
+    <section class="card">
+      <p class="insight-summary" id="insightSummary"></p>
+      <div class="insight-grid" id="insightGrid"></div>
+      <div class="rec-box">
+        <h3>🎯 Business Recommendations</h3>
+        <ul id="recList"></ul>
+      </div>
+    </section>
+
+    <!-- Searchable Product Table & Sortable Sales Records -->
+    <h2 class="section-title">📋 Product Summary &amp; Detailed Sales Table</h2>
+    <section class="card">
+      <div class="table-toolbar">
+        <input type="search" id="searchInput" class="search-input" placeholder="Search products, orders, customers, cities, or regions…" />
+        <div class="toolbar-right">
+          <span class="row-meta" id="rowCountLabel">0 rows</span>
+          <button class="btn btn-primary" id="exportBtn" type="button">⬇ Export Filtered CSV</button>
+        </div>
+      </div>
+      <div class="tabs">
+        <button class="tab-btn active" id="tabProducts" type="button">🏷 Searchable Product Table</button>
+        <button class="tab-btn" id="tabRecords" type="button">🧾 Detailed Sales Records</button>
+      </div>
+      <div class="table-wrap">
+        <table id="dataTable">
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <div class="table-footer">
+        <span id="tableHint">Click any column header to sort ascending or descending.</span>
+        <span id="tablePageInfo"></span>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const MONTH_NAMES = [
+      "January","February","March","April","May","June",
+      "July","August","September","October","November","December"
+    ];
+    const PALETTE = ["#2563EB", "#7C3AED", "#38BDF8", "#4F46E5", "#A78BFA", "#6366F1"];
+    const REGION_PALETTE = ["#4F46E5", "#2563EB", "#7C3AED", "#8B5CF6", "#38BDF8", "#60A5FA"];
+    const PLOT_CFG = { responsive: true, displaylogo: false, modeBarButtonsToRemove: ["lasso2d", "select2d"] };
+
+    const ALIASES = {
+      rowId: ["row id", "rowid", "row_id"],
+      orderId: ["order id", "orderid", "order_id", "invoice id", "transaction id"],
+      orderDate: ["order date", "orderdate", "order_date", "date", "sale date"],
+      sales: ["sales", "revenue", "total sales", "amount"],
+      profit: ["profit", "net profit", "gross profit"],
+      quantity: ["quantity", "qty", "units", "units sold"],
+      discount: ["discount", "discount rate"],
+      category: ["category", "product category"],
+      subcategory: ["sub-category", "subcategory", "sub category"],
+      product: ["product name", "product", "item name", "item"],
+      region: ["region", "sales region", "area", "territory"],
+      city: ["city", "town"],
+      state: ["state/province", "state", "province"],
+      customer: ["customer name", "customer"],
+      segment: ["segment", "customer segment"],
+    };
+
+    const state = {
+      rawRows: [],
+      cols: {},
+      fileName: "",
+      chartCategory: null,
+      chartRegion: null,
+      activeTab: "products",
+      sortCol: "Sales",
+      sortDir: "desc",
+      lastFiltered: [],
+    };
+
+    // --- Utilities ---
+    const escapeHtml = (s) =>
+      String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+
+    const fmtCurrency = (v, dec = 0) => {
+      if (v === null || v === undefined || Number.isNaN(v)) return "N/A";
+      const sign = v < 0 ? "-" : "";
+      return sign + "$" + Math.abs(v).toLocaleString("en-US", {
+        minimumFractionDigits: dec,
+        maximumFractionDigits: dec,
+      });
+    };
+
+    const fmtCompact = (v) => {
+      if (v === null || v === undefined || Number.isNaN(v)) return "N/A";
+      const sign = v < 0 ? "-" : "";
+      const abs = Math.abs(v);
+      if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(2)}M`;
+      if (abs >= 1e3) return `${sign}$${(abs / 1e3).toFixed(1)}K`;
+      return `${sign}$${abs.toFixed(0)}`;
+    };
+
+    const truncate = (s, n = 36) => {
+      s = String(s ?? "");
+      return s.length <= n ? s : s.slice(0, n - 1).trimEnd() + "…";
+    };
+
+    const showBanner = (htmlMsg, isError = false) => {
+      const el = document.getElementById("statusBanner");
+      el.innerHTML = htmlMsg;
+      el.className = "status-banner visible" + (isError ? " error" : "");
+    };
+    const hideBanner = () => {
+      document.getElementById("statusBanner").className = "status-banner";
+    };
+
+    function detectColumns(headers) {
+      const norm = headers.map((h) => ({ raw: h, key: String(h).trim().toLowerCase() }));
+      const mapped = {};
+      for (const [role, aliases] of Object.entries(ALIASES)) {
+        mapped[role] = null;
+        for (const a of aliases) {
+          const hit = norm.find((c) => c.key === a);
+          if (hit) { mapped[role] = hit.raw; break; }
+        }
+      }
+      return mapped;
+    }
+
+    function parseAndClean(csvText, fileName) {
+      const parsed = Papa.parse(csvText, { header: true, skipEmptyLines: true });
+      if (!parsed.data || !parsed.data.length) {
+        showBanner("The CSV file appears to be empty.", true);
+        return;
+      }
+      const headers = parsed.meta.fields.map((f) => String(f).trim());
+      const cols = detectColumns(headers);
+      if (!cols.sales) {
+        showBanner("Could not detect a <strong>Sales</strong> column in this CSV file.", true);
+        return;
+      }
+
+      const seen = new Set();
+      const cleaned = [];
+      let dupesRemoved = 0;
+
+      for (const raw of parsed.data) {
+        // Trim keys & values
+        const row = {};
+        for (const h of headers) {
+          const val = raw[h];
+          row[h] = typeof val === "string" ? val.trim() : val;
+        }
+        // Parse sales
+        const salesVal = Number(row[cols.sales]);
+        if (!Number.isFinite(salesVal)) continue;
+        row[cols.sales] = salesVal;
+
+        // Parse optional numeric fields
+        if (cols.profit) {
+          const p = Number(row[cols.profit]);
+          row[cols.profit] = Number.isFinite(p) ? p : 0;
+        }
+        if (cols.quantity) {
+          const q = Number(row[cols.quantity]);
+          row[cols.quantity] = Number.isFinite(q) ? Math.round(q) : 0;
+        }
+        if (cols.discount) {
+          const d = Number(row[cols.discount]);
+          row[cols.discount] = Number.isFinite(d) ? d : 0;
+        }
+
+        // Fill missing text categories cleanly
+        for (const r of ["category", "subcategory", "product", "region", "city", "state", "customer", "segment"]) {
+          if (cols[r] && (!row[cols[r]] || row[cols[r]] === "")) row[cols[r]] = "Unknown";
+        }
+
+        // Deduplicate ignoring Row ID
+        const sigParts = headers.filter((h) => h !== cols.rowId).map((h) => row[h] ?? "");
+        const sig = sigParts.join("\x1f");
+        if (seen.has(sig)) { dupesRemoved++; continue; }
+        seen.add(sig);
+
+        // Parse Order Date
+        if (cols.orderDate) {
+          const dt = new Date(row[cols.orderDate]);
+          if (Number.isNaN(dt.getTime())) continue;
+          const y = dt.getUTCFullYear();
+          const m = dt.getUTCMonth() + 1;
+          row._year = y;
+          row._monthNum = m;
+          row._monthName = MONTH_NAMES[m - 1];
+          row._yearMonth = `${y}-${String(m).padStart(2, "0")}`;
+        }
+
+        cleaned.push(row);
+      }
+
+      state.rawRows = cleaned;
+      state.cols = cols;
+      state.fileName = fileName;
+      state.chartCategory = null;
+      state.chartRegion = null;
+      state.sortCol = "Sales";
+      state.sortDir = "desc";
+
+      const years = [...new Set(cleaned.map((r) => r._year).filter(Boolean))].sort((a, b) => a - b);
+      const yrText = years.length ? ` · ${years[0]}–${years[years.length - 1]}` : "";
+      const dupeNote = dupesRemoved ? ` (${dupesRemoved} dupes cleaned)` : "";
+      document.getElementById("datasetBadge").textContent = `${fileName} · ${cleaned.length.toLocaleString()} clean rows${yrText}${dupeNote}`;
+      hideBanner();
+
+      populateFilters();
+      renderAll();
+    }
+
+    function populateSelect(id, options, placeholder) {
+      const sel = document.getElementById(id);
+      const current = sel.value;
+      sel.innerHTML = `<option value="">${placeholder}</option>` +
+        options.map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join("");
+      sel.disabled = options.length === 0;
+      sel.value = options.map(String).includes(current) ? current : "";
+    }
+
+    function populateFilters() {
+      const { rawRows, cols } = state;
+      const years = [...new Set(rawRows.map((r) => r._year).filter(Boolean))].sort((a, b) => a - b);
+      const monthsPresent = new Set(rawRows.map((r) => r._monthName).filter(Boolean));
+      const months = MONTH_NAMES.filter((m) => monthsPresent.has(m));
+      const regions = cols.region ? [...new Set(rawRows.map((r) => r[cols.region]))].sort() : [];
+      const categories = cols.category ? [...new Set(rawRows.map((r) => r[cols.category]))].sort() : [];
+      populateSelect("fYear", years, "All Years");
+      populateSelect("fMonth", months, "All Months");
+      populateSelect("fRegion", regions, "All Regions");
+      populateSelect("fCategory", categories, "All Categories");
+      syncSubcategoryOptions();
+    }
+
+    function syncSubcategoryOptions() {
+      const { rawRows, cols } = state;
+      if (!cols.subcategory) { populateSelect("fSubcategory", [], "All Subcategories"); return; }
+      const catFilter = document.getElementById("fCategory").value || state.chartCategory;
+      const source = (catFilter && cols.category)
+        ? rawRows.filter((r) => r[cols.category] === catFilter)
+        : rawRows;
+      const subs = [...new Set(source.map((r) => r[cols.subcategory]))].sort();
+      populateSelect("fSubcategory", subs, "All Subcategories");
+    }
+
+    function getFilteredRows(opts = {}) {
+      const { rawRows, cols } = state;
+      const yr = document.getElementById("fYear").value;
+      const mo = document.getElementById("fMonth").value;
+      const reg = opts.ignoreChartRegion ? document.getElementById("fRegion").value : (state.chartRegion || document.getElementById("fRegion").value);
+      const cat = opts.ignoreChartCategory ? document.getElementById("fCategory").value : (state.chartCategory || document.getElementById("fCategory").value);
+      const sub = document.getElementById("fSubcategory").value;
+
+      return rawRows.filter((r) => {
+        if (yr && String(r._year) !== yr) return false;
+        if (mo && r._monthName !== mo) return false;
+        if (reg && cols.region && r[cols.region] !== reg) return false;
+        if (cat && cols.category && r[cols.category] !== cat) return false;
+        if (sub && cols.subcategory && r[cols.subcategory] !== sub) return false;
+        return true;
+      });
+    }
+
+    function baseLayout(title, height = 350) {
+      return {
+        title: { text: `<b>${title}</b>`, font: { size: 14.5, color: "#0F172A", family: "Inter, Segoe UI, sans-serif" }, x: 0.01, xanchor: "left" },
+        height,
+        margin: { l: 58, r: 22, t: 52, b: 46 },
+        paper_bgcolor: "#FFFFFF",
+        plot_bgcolor: "#FFFFFF",
+        font: { color: "#475569", family: "Inter, Segoe UI, sans-serif", size: 11.5 },
+        hoverlabel: { bgcolor: "#1E1B4B", font: { color: "#FFFFFF", size: 12 }, bordercolor: "#4F46E5" },
+        xaxis: { showgrid: false, linecolor: "#E2E8F0" },
+        yaxis: { gridcolor: "#E2E8F0", zeroline: false, linecolor: "rgba(0,0,0,0)" },
+      };
+    }
+
+    function emptyPlot(id, title, msg = "No data matches the selected filters.", height = 350) {
+      Plotly.react(id, [], {
+        ...baseLayout(title, height),
+        xaxis: { visible: false },
+        yaxis: { visible: false },
+        annotations: [{ text: msg, x: 0.5, y: 0.5, xref: "paper", yref: "paper", showarrow: false, font: { color: "#64748B", size: 13 } }],
+      }, PLOT_CFG);
+    }
+
+    function groupSum(rows, keyFn, cols) {
+      const map = new Map();
+      for (const r of rows) {
+        const k = keyFn(r);
+        let entry = map.get(k);
+        if (!entry) {
+          entry = { key: k, sales: 0, profit: 0, qty: 0, orders: new Set(), count: 0 };
+          map.set(k, entry);
+        }
+        entry.sales += r[cols.sales] || 0;
+        if (cols.profit) entry.profit += r[cols.profit] || 0;
+        if (cols.quantity) entry.qty += r[cols.quantity] || 0;
+        if (cols.orderId) entry.orders.add(r[cols.orderId]);
+        entry.count++;
+      }
+      return [...map.values()].map((e) => ({
+        ...e,
+        orderCount: cols.orderId ? e.orders.size : e.count,
+      }));
+    }
+
+    function renderAll() {
+      syncSubcategoryOptions();
+      const rows = getFilteredRows();
+      state.lastFiltered = rows;
+      renderPills();
+      renderKPIs(rows);
+      renderCharts(rows);
+      renderInsights(rows);
+      renderTable(rows);
+    }
+
+    function renderPills() {
+      const bar = document.getElementById("pillBar");
+      const pills = [];
+      if (state.chartCategory) pills.push(`<span class="pill">Chart Category: ${escapeHtml(state.chartCategory)}</span>`);
+      if (state.chartRegion) pills.push(`<span class="pill">Chart Region: ${escapeHtml(state.chartRegion)}</span>`);
+      if (pills.length) {
+        bar.innerHTML = pills.join("") +
+          `<span>Click the same bar/slice again or Reset Filters to clear.</span>` +
+          `<button class="btn" style="padding:4px 10px;font-size:0.78rem" id="clearClickBtn" type="button">Clear Click Filters</button>`;
+        bar.className = "pill-bar visible";
+        document.getElementById("clearClickBtn").onclick = () => {
+          state.chartCategory = null;
+          state.chartRegion = null;
+          renderAll();
+        };
+      } else {
+        bar.className = "pill-bar";
+        bar.innerHTML = "";
+      }
+    }
+
+    function renderKPIs(rows) {
+      const { cols } = state;
+      const totalSales = rows.reduce((a, r) => a + (r[cols.sales] || 0), 0);
+      const totalProfit = cols.profit ? rows.reduce((a, r) => a + (r[cols.profit] || 0), 0) : null;
+      const totalOrders = cols.orderId ? new Set(rows.map((r) => r[cols.orderId])).size : rows.length;
+      const totalQty = cols.quantity ? rows.reduce((a, r) => a + (r[cols.quantity] || 0), 0) : null;
+      const aov = totalOrders > 0 ? totalSales / totalOrders : 0;
+      const margin = (totalProfit !== null && totalSales !== 0) ? (totalProfit / totalSales) * 100 : null;
+
+      const items = [
+        { label: "Total Sales", value: fmtCurrency(totalSales), sub: `${fmtCompact(totalSales)} · ${rows.length.toLocaleString()} rows`, cls: "" },
+      ];
+      if (totalProfit !== null) {
+        items.push({ label: "Total Profit", value: fmtCurrency(totalProfit), sub: `${fmtCompact(totalProfit)} net profit`, cls: totalProfit < 0 ? "negative" : "purple" });
+      }
+      items.push({ label: "Total Orders", value: totalOrders.toLocaleString(), sub: "Unique order transactions", cls: "indigo" });
+      if (totalQty !== null) {
+        items.push({ label: "Total Quantity Sold", value: totalQty.toLocaleString(), sub: "Total units shipped", cls: "" });
+      }
+      items.push({ label: "Average Order Value", value: fmtCurrency(aov, 2), sub: "Sales per unique order", cls: "purple" });
+      if (margin !== null) {
+        items.push({ label: "Profit Margin", value: `${margin.toFixed(2)}%`, sub: "Profit as % of total sales", cls: margin < 0 ? "negative" : "indigo" });
+      }
+
+      document.getElementById("kpiGrid").innerHTML = items.map((k) => `
+        <div class="kpi-card ${k.cls}">
+          <div class="kpi-label">${escapeHtml(k.label)}</div>
+          <div class="kpi-value ${k.cls === "negative" ? "negative" : ""}">${escapeHtml(k.value)}</div>
+          <div class="kpi-sub">${escapeHtml(k.sub)}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderCharts(rows) {
+      const { cols } = state;
+
+      // 1. Sales Trend (Line Chart)
+      if (!rows.length || !cols.orderDate) {
+        emptyPlot("chartTrend", "Sales Trend Over Time");
+      } else {
+        const trend = groupSum(rows, (r) => r._yearMonth, cols).sort((a, b) => a.key.localeCompare(b.key));
+        const custom = trend.map((t) => [t.orderCount, t.profit]);
+        const profitLine = cols.profit ? "<br>Profit: $%{customdata[1]:,.2f}" : "";
+        Plotly.react("chartTrend", [{
+          x: trend.map((t) => t.key + "-01"),
+          y: trend.map((t) => t.sales),
+          type: "scatter",
+          mode: "lines+markers",
+          line: { color: "#4F46E5", width: 2.8, shape: "spline", smoothing: 0.6 },
+          marker: { size: 6, color: "#7C3AED", line: { color: "#FFFFFF", width: 1.5 } },
+          fill: "tozeroy",
+          fillcolor: "rgba(79, 70, 229, 0.10)",
+          customdata: custom,
+          hovertemplate: "<b>%{x|%b %Y}</b><br>Sales: $%{y:,.2f}<br>Orders: %{customdata[0]:,}" + profitLine + "<extra></extra>",
+        }], {
+          ...baseLayout("Sales Trend Over Time"),
+          xaxis: { title: "Order Month", tickformat: "%b %Y", showgrid: false, linecolor: "#E2E8F0" },
+          yaxis: { title: "Sales ($)", tickprefix: "$", separatethousands: true, gridcolor: "#E2E8F0" },
+        }, PLOT_CFG);
+      }
+
+      // 2. Sales by Category (Bar Chart — Click-to-Filter)
+      const catBaseRows = getFilteredRows({ ignoreChartCategory: true });
+      if (!catBaseRows.length || !cols.category) {
+        emptyPlot("chartCategory", "Sales by Product Category");
+      } else {
+        const cats = groupSum(catBaseRows, (r) => r[cols.category], cols).sort((a, b) => b.sales - a.sales);
+        const total = cats.reduce((a, c) => a + c.sales, 0);
+        const colors = cats.map((c, i) =>
+          state.chartCategory && c.key !== state.chartCategory ? "#CBD5E1" : PALETTE[i % PALETTE.length]
+        );
+        const profitLine = cols.profit ? "<br>Profit: $%{customdata[2]:,.2f}" : "";
+        Plotly.react("chartCategory", [{
+          x: cats.map((c) => c.key),
+          y: cats.map((c) => c.sales),
+          type: "bar",
+          marker: { color: colors, line: { width: 0 } },
+          text: cats.map((c) => fmtCompact(c.sales)),
+          textposition: "outside",
+          customdata: cats.map((c) => [total ? (c.sales / total) * 100 : 0, c.orderCount, c.profit]),
+          hovertemplate: "<b>%{x}</b><br>Sales: $%{y:,.2f}<br>Share: %{customdata[0]:.1f}%<br>Orders: %{customdata[1]:,}" + profitLine + "<extra></extra>",
+        }], {
+          ...baseLayout("Sales by Product Category  ·  Click to filter"),
+          yaxis: { title: "Sales ($)", tickprefix: "$", separatethousands: true, gridcolor: "#E2E8F0", range: [0, Math.max(...cats.map((c) => c.sales)) * 1.19] },
+        }, PLOT_CFG).then((gd) => {
+          gd.removeAllListeners && gd.removeAllListeners("plotly_click");
+          gd.on("plotly_click", (ev) => {
+            const label = ev.points?.[0]?.x;
+            if (!label) return;
+            state.chartCategory = state.chartCategory === label ? null : label;
+            renderAll();
+          });
+        });
+      }
+
+      // 3. Regional Sales Performance (Bar Chart — Click-to-Filter)
+      const regBaseRows = getFilteredRows({ ignoreChartRegion: true });
+      if (!regBaseRows.length || !cols.region) {
+        emptyPlot("chartRegion", "Regional Sales Performance");
+      } else {
+        const regs = groupSum(regBaseRows, (r) => r[cols.region], cols).sort((a, b) => b.sales - a.sales);
+        const total = regs.reduce((a, r) => a + r.sales, 0);
+        const colors = regs.map((r, i) =>
+          state.chartRegion && r.key !== state.chartRegion ? "#CBD5E1" : REGION_PALETTE[i % REGION_PALETTE.length]
+        );
+        const profitLine = cols.profit ? "<br>Profit: $%{customdata[2]:,.2f}" : "";
+        Plotly.react("chartRegion", [{
+          x: regs.map((r) => r.key),
+          y: regs.map((r) => r.sales),
+          type: "bar",
+          marker: { color: colors },
+          text: regs.map((r) => fmtCompact(r.sales)),
+          textposition: "outside",
+          customdata: regs.map((r) => [total ? (r.sales / total) * 100 : 0, r.orderCount, r.profit]),
+          hovertemplate: "<b>%{x}</b><br>Sales: $%{y:,.2f}<br>Share: %{customdata[0]:.1f}%<br>Orders: %{customdata[1]:,}" + profitLine + "<extra></extra>",
+        }], {
+          ...baseLayout("Regional Sales Performance  ·  Click to filter"),
+          yaxis: { title: "Sales ($)", tickprefix: "$", separatethousands: true, gridcolor: "#E2E8F0", range: [0, Math.max(...regs.map((r) => r.sales)) * 1.19] },
+        }, PLOT_CFG).then((gd) => {
+          gd.removeAllListeners && gd.removeAllListeners("plotly_click");
+          gd.on("plotly_click", (ev) => {
+            const label = ev.points?.[0]?.x;
+            if (!label) return;
+            state.chartRegion = state.chartRegion === label ? null : label;
+            renderAll();
+          });
+        });
+      }
+
+      // 4. Category Contribution (Donut Chart — Click-to-Filter)
+      if (!rows.length || !cols.category) {
+        emptyPlot("chartDonut", "Category Contribution");
+      } else {
+        const cats = groupSum(rows, (r) => r[cols.category], cols).sort((a, b) => b.sales - a.sales);
+        const total = cats.reduce((a, c) => a + c.sales, 0);
+        Plotly.react("chartDonut", [{
+          labels: cats.map((c) => c.key),
+          values: cats.map((c) => c.sales),
+          type: "pie",
+          hole: 0.60,
+          sort: false,
+          marker: { colors: PALETTE.slice(0, cats.length), line: { color: "#FFFFFF", width: 2.5 } },
+          textinfo: "percent",
+          textfont: { color: "#FFFFFF", size: 12 },
+          hovertemplate: "<b>%{label}</b><br>Sales: $%{value:,.2f}<br>Share: %{percent}<extra></extra>",
+        }], {
+          ...baseLayout("Category Contribution  ·  Click to filter"),
+          margin: { l: 16, r: 16, t: 52, b: 42 },
+          legend: { orientation: "h", y: -0.05, x: 0.5, xanchor: "center" },
+          annotations: [{
+            text: `<b>${fmtCompact(total)}</b><br><span style="font-size:11px;color:#64748B">Total Sales</span>`,
+            x: 0.5, y: 0.5, showarrow: false, font: { size: 16, color: "#0F172A" },
+          }],
+        }, PLOT_CFG).then((gd) => {
+          gd.removeAllListeners && gd.removeAllListeners("plotly_click");
+          gd.on("plotly_click", (ev) => {
+            const label = ev.points?.[0]?.label;
+            if (!label) return;
+            state.chartCategory = state.chartCategory === label ? null : label;
+            renderAll();
+          });
+        });
+      }
+
+      // 5. Top 10 Best-Selling Products (Horizontal Bar Chart)
+      if (!rows.length || !cols.product) {
+        emptyPlot("chartTopProducts", "Top 10 Best-Selling Products", undefined, 390);
+      } else {
+        const top = groupSum(rows, (r) => r[cols.product], cols)
+          .sort((a, b) => b.sales - a.sales)
+          .slice(0, 10)
+          .reverse();
+        const n = top.length;
+        const barColors = top.map((_, i) => {
+          const t = n > 1 ? i / (n - 1) : 1;
+          return `rgba(${Math.round(124 + (37 - 124) * t)}, ${Math.round(58 + (99 - 58) * t)}, ${Math.round(237 + (235 - 237) * t)}, 0.92)`;
+        });
+        const extra = (cols.quantity ? "<br>Units: %{customdata[1]:,}" : "") + (cols.profit ? "<br>Profit: $%{customdata[2]:,.2f}" : "");
+        Plotly.react("chartTopProducts", [{
+          type: "bar",
+          orientation: "h",
+          x: top.map((p) => p.sales),
+          y: top.map((p) => truncate(p.key, 34)),
+          marker: { color: barColors },
+          text: top.map((p) => fmtCompact(p.sales)),
+          textposition: "outside",
+          customdata: top.map((p) => [p.key, p.qty, p.profit]),
+          hovertemplate: "<b>%{customdata[0]}</b><br>Sales: $%{x:,.2f}" + extra + "<extra></extra>",
+        }], {
+          ...baseLayout("Top 10 Best-Selling Products", 390),
+          margin: { l: 215, r: 44, t: 52, b: 46 },
+          xaxis: { title: "Sales ($)", tickprefix: "$", separatethousands: true, gridcolor: "#E2E8F0", range: [0, Math.max(...top.map((p) => p.sales)) * 1.24] },
+          yaxis: { showgrid: false, automargin: true, tickfont: { size: 11 } },
+        }, PLOT_CFG);
+      }
+
+      // 6. Monthly Sales Performance (Column Chart, Peak Highlighted)
+      if (!rows.length || !cols.orderDate) {
+        emptyPlot("chartMonthly", "Monthly Sales Performance", undefined, 390);
+      } else {
+        const moMap = groupSum(rows, (r) => r._monthNum, cols).sort((a, b) => a.key - b.key);
+        const maxSales = Math.max(...moMap.map((m) => m.sales));
+        const profitLine = cols.profit ? "<br>Profit: $%{customdata[1]:,.2f}" : "";
+        Plotly.react("chartMonthly", [{
+          x: moMap.map((m) => MONTH_NAMES[m.key - 1].slice(0, 3)),
+          y: moMap.map((m) => m.sales),
+          type: "bar",
+          marker: { color: moMap.map((m) => (m.sales === maxSales ? "#7C3AED" : "#2563EB")) },
+          text: moMap.map((m) => fmtCompact(m.sales)),
+          textposition: "outside",
+          textfont: { size: 10 },
+          customdata: moMap.map((m) => [MONTH_NAMES[m.key - 1], m.profit]),
+          hovertemplate: "<b>%{customdata[0]}</b><br>Sales: $%{y:,.2f}" + profitLine + "<extra></extra>",
+        }], {
+          ...baseLayout("Monthly Sales Performance (Peak Highlighted)", 390),
+          xaxis: { title: "Month", showgrid: false, linecolor: "#E2E8F0" },
+          yaxis: { title: "Sales ($)", tickprefix: "$", separatethousands: true, gridcolor: "#E2E8F0", range: [0, maxSales * 1.19] },
+        }, PLOT_CFG);
+      }
+
+      // 7. Category-wise Regional Sales (Stacked Bar Chart)
+      if (!rows.length || !cols.region || !cols.category) {
+        emptyPlot("chartStacked", "Category-wise Regional Sales");
+      } else {
+        const regOrder = groupSum(rows, (r) => r[cols.region], cols).sort((a, b) => b.sales - a.sales).map((r) => r.key);
+        const catNames = [...new Set(rows.map((r) => r[cols.category]))].sort();
+        const traces = catNames.map((cat, idx) => {
+          const vals = regOrder.map((reg) =>
+            rows.reduce((sum, r) => (r[cols.region] === reg && r[cols.category] === cat ? sum + (r[cols.sales] || 0) : sum), 0)
+          );
+          return {
+            name: cat,
+            type: "bar",
+            x: regOrder,
+            y: vals,
+            marker: { color: PALETTE[idx % PALETTE.length], line: { color: "#FFFFFF", width: 1 } },
+            hovertemplate: `<b>%{x}</b><br>Category: ${escapeHtml(cat)}<br>Sales: $%{y:,.2f}<extra></extra>`,
+          };
+        });
+        Plotly.react("chartStacked", traces, {
+          ...baseLayout("Category-wise Regional Sales"),
+          barmode: "stack",
+          legend: { orientation: "h", y: 1.08, x: 1, xanchor: "right" },
+          xaxis: { title: "Region", showgrid: false, linecolor: "#E2E8F0" },
+          yaxis: { title: "Sales ($)", tickprefix: "$", separatethousands: true, gridcolor: "#E2E8F0" },
+        }, PLOT_CFG);
+      }
+    }
+
+    function renderInsights(rows) {
+      const { cols } = state;
+      const summaryEl = document.getElementById("insightSummary");
+      const gridEl = document.getElementById("insightGrid");
+      const recEl = document.getElementById("recList");
+
+      if (!rows.length) {
+        summaryEl.textContent = "No records match the active filter selection.";
+        gridEl.innerHTML = "";
+        recEl.innerHTML = "<li>Click <strong>Reset Filters</strong> to restore all sales records.</li>";
+        return;
+      }
+
+      const totalSales = rows.reduce((a, r) => a + (r[cols.sales] || 0), 0);
+      const totalProfit = cols.profit ? rows.reduce((a, r) => a + (r[cols.profit] || 0), 0) : null;
+      const cards = [];
+      const recs = [];
+
+      if (cols.category) {
+        const cats = groupSum(rows, (r) => r[cols.category], cols).sort((a, b) => b.sales - a.sales);
+        const hi = cats[0];
+        cards.push({ icon: "🏆", label: "Highest-Selling Category", value: hi.key, detail: `${fmtCurrency(hi.sales)} (${((hi.sales / totalSales) * 100).toFixed(1)}% of total sales)`, tone: "blue" });
+        if (cats.length > 1) {
+          const lo = cats[cats.length - 1];
+          const loShare = (lo.sales / totalSales) * 100;
+          cards.push({ icon: "📉", label: "Lowest-Performing Category", value: lo.key, detail: `${fmtCurrency(lo.sales)} (${loShare.toFixed(1)}% of total sales)`, tone: "slate" });
+          recs.push(`Grow <strong>${escapeHtml(lo.key)}</strong> (${loShare.toFixed(1)}% share) with targeted bundles alongside <strong>${escapeHtml(hi.key)}</strong> products.`);
+        }
+      }
+
+      if (cols.region) {
+        const regs = groupSum(rows, (r) => r[cols.region], cols).sort((a, b) => b.sales - a.sales);
+        const best = regs[0];
+        let detail = `${fmtCurrency(best.sales)} (${((best.sales / totalSales) * 100).toFixed(1)}% share)`;
+        if (cols.profit && best.sales !== 0) detail += ` · ${((best.profit / best.sales) * 100).toFixed(1)}% margin`;
+        cards.push({ icon: "🌎", label: "Best-Performing Region", value: best.key, detail, tone: "purple" });
+        if (regs.length > 1) {
+          const worst = regs[regs.length - 1];
+          recs.push(`Replicate top-performing playbooks from <strong>${escapeHtml(best.key)}</strong> (${fmtCurrency(best.sales)}) in <strong>${escapeHtml(worst.key)}</strong> (${fmtCurrency(worst.sales)}).`);
+        }
+      }
+
+      if (cols.product) {
+        const prods = groupSum(rows, (r) => r[cols.product], cols).sort((a, b) => b.sales - a.sales);
+        const p = prods[0];
+        cards.push({
+          icon: "⭐",
+          label: "Top-Selling Product",
+          value: truncate(p.key, 44),
+          detail: fmtCurrency(p.sales) + (cols.quantity ? ` · ${p.qty.toLocaleString()} units sold` : ""),
+          tone: "blue",
+        });
+      }
+
+      if (cols.orderDate) {
+        const yms = groupSum(rows, (r) => r._yearMonth, cols).sort((a, b) => b.sales - a.sales);
+        const peak = yms[0];
+        const [py, pm] = peak.key.split("-").map(Number);
+        cards.push({ icon: "📅", label: "Highest Sales Month", value: `${MONTH_NAMES[pm - 1]} ${py}`, detail: `${fmtCurrency(peak.sales)} in revenue`, tone: "purple" });
+
+        const season = groupSum(rows, (r) => r._monthName, cols).sort((a, b) => b.sales - a.sales)[0];
+        recs.push(`Prepare inventory and promotions ahead of <strong>${escapeHtml(season.key)}</strong>, the strongest seasonal month (${fmtCurrency(season.sales)} combined sales).`);
+
+        const yearly = groupSum(rows, (r) => r._year, cols).sort((a, b) => a.key - b.key);
+        if (yearly.length >= 2) {
+          const prev = yearly[yearly.length - 2];
+          const curr = yearly[yearly.length - 1];
+          if (prev.sales !== 0) {
+            const pct = ((curr.sales - prev.sales) / prev.sales) * 100;
+            cards.push({
+              icon: pct >= 0 ? "📈" : "⚠️",
+              label: `Sales ${pct >= 0 ? "Growth" : "Decline"} (${prev.key}→${curr.key})`,
+              value: `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`,
+              detail: `${fmtCurrency(prev.sales)} → ${fmtCurrency(curr.sales)}`,
+              tone: pct >= 0 ? "positive" : "negative",
+            });
+          }
+        } else {
+          const seq = [...yms].sort((a, b) => a.key.localeCompare(b.key));
+          if (seq.length >= 2 && seq[0].sales !== 0) {
+            const first = seq[0], last = seq[seq.length - 1];
+            const pct = ((last.sales - first.sales) / first.sales) * 100;
+            cards.push({
+              icon: pct >= 0 ? "📈" : "⚠️",
+              label: `Period ${pct >= 0 ? "Growth" : "Decline"} (${first.key}→${last.key})`,
+              value: `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`,
+              detail: `${fmtCurrency(first.sales)} → ${fmtCurrency(last.sales)}`,
+              tone: pct >= 0 ? "positive" : "negative",
+            });
+          }
+        }
+      }
+
+      if (cols.profit && cols.subcategory) {
+        const subs = groupSum(rows, (r) => r[cols.subcategory], cols).filter((s) => s.profit < 0).sort((a, b) => a.profit - b.profit);
+        if (subs.length) {
+          const w = subs[0];
+          let extra = "";
+          if (cols.discount) {
+            const subRows = rows.filter((r) => r[cols.subcategory] === w.key);
+            const avgDisc = (subRows.reduce((a, r) => a + (r[cols.discount] || 0), 0) / subRows.length) * 100;
+            extra = ` with an average discount of <strong>${avgDisc.toFixed(1)}%</strong>`;
+          }
+          recs.unshift(`Review pricing and discounts for <strong>${escapeHtml(w.key)}</strong> — it generated a net loss of <strong>${fmtCurrency(w.profit)}</strong>${extra}.`);
+        }
+      }
+
+      summaryEl.innerHTML = totalProfit !== null && totalSales > 0
+        ? `Across the active selection, total revenue is <strong>${fmtCurrency(totalSales)}</strong> with <strong>${fmtCurrency(totalProfit)}</strong> in profit (<strong>${((totalProfit / totalSales) * 100).toFixed(1)}%</strong> margin).`
+        : `Across the active selection, total revenue is <strong>${fmtCurrency(totalSales)}</strong>.`;
+
+      gridEl.innerHTML = cards.map((c) => `
+        <div class="insight-card ${c.tone}">
+          <div class="insight-label">${escapeHtml(c.icon)} ${escapeHtml(c.label)}</div>
+          <div class="insight-value">${escapeHtml(c.value)}</div>
+          <div class="insight-detail">${escapeHtml(c.detail)}</div>
+        </div>
+      `).join("");
+
+      recEl.innerHTML = recs.slice(0, 4).map((r) => `<li>${r}</li>`).join("");
+    }
+
+    function getSearchedRows(rows) {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      if (!q) return rows;
+      const { cols } = state;
+      const fields = [cols.product, cols.category, cols.subcategory, cols.orderId, cols.customer, cols.city, cols.state, cols.region].filter(Boolean);
+      return rows.filter((r) => fields.some((f) => String(r[f] ?? "").toLowerCase().includes(q)));
+    }
+
+    function renderTable(filteredRows) {
+      const { cols, activeTab, sortCol, sortDir } = state;
+      const rows = getSearchedRows(filteredRows);
+      document.getElementById("rowCountLabel").textContent = `Showing ${rows.length.toLocaleString()} of ${state.rawRows.length.toLocaleString()} rows`;
+      document.getElementById("exportBtn").disabled = rows.length === 0;
+
+      let columns = [];
+      let data = [];
+
+      if (activeTab === "products" && cols.product) {
+        const grouped = new Map();
+        for (const r of rows) {
+          const k = [r[cols.product], cols.category ? r[cols.category] : "", cols.subcategory ? r[cols.subcategory] : ""].join("\x1f");
+          let g = grouped.get(k);
+          if (!g) {
+            g = {
+              "Product Name": r[cols.product],
+              ...(cols.category ? { Category: r[cols.category] } : {}),
+              ...(cols.subcategory ? { "Sub-Category": r[cols.subcategory] } : {}),
+              Sales: 0,
+              ...(cols.profit ? { Profit: 0 } : {}),
+              ...(cols.quantity ? { Quantity: 0 } : {}),
+              _orders: new Set(),
+              Orders: 0,
+            };
+            grouped.set(k, g);
+          }
+          g.Sales += r[cols.sales] || 0;
+          if (cols.profit) g.Profit += r[cols.profit] || 0;
+          if (cols.quantity) g.Quantity += r[cols.quantity] || 0;
+          if (cols.orderId) g._orders.add(r[cols.orderId]); else g.Orders++;
+        }
+        data = [...grouped.values()].map((g) => {
+          if (cols.orderId) g.Orders = g._orders.size;
+          if (cols.profit) g["Margin %"] = g.Sales !== 0 ? (g.Profit / g.Sales) * 100 : 0;
+          delete g._orders;
+          return g;
+        });
+        columns = [
+          { key: "Product Name", wrap: true },
+          ...(cols.category ? [{ key: "Category" }] : []),
+          ...(cols.subcategory ? [{ key: "Sub-Category" }] : []),
+          { key: "Sales", num: true, fmt: (v) => fmtCurrency(v, 2) },
+          ...(cols.profit ? [{ key: "Profit", num: true, fmt: (v) => fmtCurrency(v, 2), colorProfit: true }] : []),
+          ...(cols.quantity ? [{ key: "Quantity", num: true, fmt: (v) => v.toLocaleString() }] : []),
+          { key: "Orders", num: true, fmt: (v) => v.toLocaleString() },
+          ...(cols.profit ? [{ key: "Margin %", num: true, fmt: (v) => `${v.toFixed(1)}%`, colorProfit: true }] : []),
+        ];
+      } else {
+        const orderKeys = [cols.orderId, cols.orderDate, cols.customer, cols.region, cols.state, cols.category, cols.subcategory, cols.product, cols.sales, cols.quantity, cols.discount, cols.profit].filter(Boolean);
+        columns = orderKeys.map((k) => ({
+          key: k,
+          wrap: k === cols.product,
+          num: [cols.sales, cols.quantity, cols.discount, cols.profit].includes(k),
+          fmt: k === cols.sales || k === cols.profit ? (v) => fmtCurrency(v, 2)
+            : k === cols.discount ? (v) => `${(v * 100).toFixed(0)}%`
+            : k === cols.quantity ? (v) => Number(v).toLocaleString()
+            : (v) => v,
+          colorProfit: k === cols.profit,
+        }));
+        data = rows;
+      }
+
+      // Sort
+      const activeKey = columns.some((c) => c.key === sortCol) ? sortCol : (columns.find((c) => c.num)?.key || columns[0]?.key);
+      const mult = sortDir === "asc" ? 1 : -1;
+      if (activeKey) {
+        data.sort((a, b) => {
+          const av = a[activeKey], bv = b[activeKey];
+          if (typeof av === "number" && typeof bv === "number") return (av - bv) * mult;
+          return String(av ?? "").localeCompare(String(bv ?? "")) * mult;
+        });
+      }
+
+      document.getElementById("tableHead").innerHTML = "<tr>" + columns.map((c) => {
+        const arrow = c.key === activeKey ? (sortDir === "asc" ? "▲" : "▼") : "";
+        return `<th class="${c.num ? "num" : ""}" data-col="${escapeHtml(c.key)}">${escapeHtml(c.key)}<span class="sort-arrow">${arrow}</span></th>`;
+      }).join("") + "</tr>";
+
+      document.querySelectorAll("#tableHead th").forEach((th) => {
+        th.onclick = () => {
+          const col = th.getAttribute("data-col");
+          if (state.sortCol === col) state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+          else { state.sortCol = col; state.sortDir = "desc"; }
+          renderTable(state.lastFiltered);
+        };
+      });
+
+      // Limit DOM rows for smooth performance while keeping full CSV export
+      const displayLimit = 500;
+      const shown = data.slice(0, displayLimit);
+      document.getElementById("tableBody").innerHTML = shown.map((r) =>
+        "<tr>" + columns.map((c) => {
+          const rawVal = r[c.key];
+          const text = c.fmt ? c.fmt(rawVal) : String(rawVal ?? "");
+          const cls = [c.num ? "num" : "", c.wrap ? "wrap" : "", c.colorProfit ? (rawVal < 0 ? "neg-text" : "pos-text") : ""].filter(Boolean).join(" ");
+          return `<td class="${cls}">${escapeHtml(text)}</td>`;
+        }).join("") + "</tr>"
+      ).join("") || `<tr><td colspan="${columns.length}" style="text-align:center;color:#64748B;padding:24px;">No matching records found.</td></tr>`;
+
+      document.getElementById("tablePageInfo").textContent =
+        data.length > displayLimit ? `Showing top ${displayLimit.toLocaleString()} of ${data.length.toLocaleString()} rows (Export downloads all filtered rows)` : `${data.length.toLocaleString()} entries`;
+    }
+
+    function exportFilteredCSV() {
+      const rows = getSearchedRows(state.lastFiltered);
+      if (!rows.length) return;
+      const exportKeys = Object.keys(rows[0]).filter((k) => !k.startsWith("_") && !["Year","Month Number","Month Name","Year-Month"].includes(k));
+      const cleanRows = rows.map((r) => {
+        const obj = {};
+        for (const k of exportKeys) obj[k] = r[k];
+        return obj;
+      });
+      const csv = Papa.unparse(cleanRows);
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "filtered_sales_data.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function wireEvents() {
+      ["fYear", "fMonth", "fRegion", "fCategory", "fSubcategory"].forEach((id) => {
+        document.getElementById(id).addEventListener("change", () => {
+          if (id === "fCategory") state.chartCategory = null;
+          if (id === "fRegion") state.chartRegion = null;
+          renderAll();
+        });
+      });
+      document.getElementById("resetBtn").addEventListener("click", () => {
+        ["fYear", "fMonth", "fRegion", "fCategory", "fSubcategory"].forEach((id) => { document.getElementById(id).value = ""; });
+        document.getElementById("searchInput").value = "";
+        state.chartCategory = null;
+        state.chartRegion = null;
+        renderAll();
+      });
+      document.getElementById("searchInput").addEventListener("input", () => renderTable(state.lastFiltered));
+      document.getElementById("exportBtn").addEventListener("click", exportFilteredCSV);
+      document.getElementById("tabProducts").addEventListener("click", () => {
+        state.activeTab = "products";
+        state.sortCol = "Sales";
+        state.sortDir = "desc";
+        document.getElementById("tabProducts").classList.add("active");
+        document.getElementById("tabRecords").classList.remove("active");
+        renderTable(state.lastFiltered);
+      });
+      document.getElementById("tabRecords").addEventListener("click", () => {
+        state.activeTab = "records";
+        state.sortCol = state.cols.sales || "Sales";
+        state.sortDir = "desc";
+        document.getElementById("tabRecords").classList.add("active");
+        document.getElementById("tabProducts").classList.remove("active");
+        renderTable(state.lastFiltered);
+      });
+      document.getElementById("csvFileInput").addEventListener("change", (ev) => {
+        const file = ev.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => parseAndClean(String(e.target.result || ""), file.name);
+        reader.readAsText(file);
+      });
+    }
+
+    async function boot() {
+      wireEvents();
+      try {
+        const res = await fetch("./powerbi/data/sales_cleaned.csv");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        parseAndClean(text, "sales_cleaned.csv");
+      } catch (err) {
+        document.getElementById("datasetBadge").textContent = "Waiting for CSV";
+        showBanner(
+          "Auto-loading <code>./powerbi/data/sales_cleaned.csv</code> requires a web server (e.g., GitHub Pages). " +
+          "To preview immediately offline, click <strong>Upload CSV</strong> above and select <code>powerbi/data/sales_cleaned.csv</code>."
+        );
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const waitLibs = setInterval(() => {
+        if (window.Plotly && window.Papa) {
+          clearInterval(waitLibs);
+          boot();
+        }
+      }, 40);
+    });
+  </script>
+</body>
+</html>

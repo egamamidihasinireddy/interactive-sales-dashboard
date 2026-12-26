@@ -70,6 +70,21 @@ salesdashboard/
 
 To analyze another CSV or Excel file, place your `.csv`, `.xlsx`, or `.xls` file inside the `data/` folder (replacing the current file) and restart or refresh the app. The dashboard will automatically detect the columns, clean the data, and hide optional metrics like **Profit** or **Profit Margin** if those columns aren't present.
 
+## Live Website Version (GitHub Pages — Zero Server!)
+
+A standalone interactive web version is included at **`index.html`** — powered by **Plotly.js** and **PapaParse**, loading `powerbi/data/sales_cleaned.csv` automatically with **zero Python or Power BI Desktop required**.
+
+### Enable GitHub Pages (1 Minute)
+1. Open your repository on GitHub: `https://github.com/egamamidihasinireddy/interactive-sales-dashboard`
+2. Go to **Settings → Pages**.
+3. Under **Build and deployment**, set:
+   - **Source:** `Deploy from a branch`
+   - **Branch:** `main` / `/ (root)`
+4. Click **Save** — in ~1 minute your live website will be available at:
+   `https://egamamidihasinireddy.github.io/interactive-sales-dashboard/`
+
+*(You can also double-click `index.html` offline and click **Upload CSV** → select `powerbi/data/sales_cleaned.csv`.)*
+
 ## Power BI Project Version (`powerbi/`)
 
 Prefer **Microsoft Power BI Desktop**? A schema-validated Power BI Project is included in `powerbi/`:
